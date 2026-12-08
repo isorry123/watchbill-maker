@@ -57,17 +57,20 @@ function wireStationEvents() {
 
   wrap.querySelectorAll('[data-remove-station]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
-      const id = e.target.dataset.removeStation;
+      const id = e.currentTarget.dataset.removeStation;
       const s = getStationById(id);
       if (!s) return;
       if (!confirm(`Remove watch station "${s.name}"? This also clears it from the watchbill.`)) return;
       App.state.stations = App.state.stations.filter((x) => x.id !== id);
       App.state.crew.forEach((c) => { if (c.quals) delete c.quals[id]; });
-      Object.values(App.state.assignments).forEach((slots) => { delete slots[id]; });
+      Object.values(App.state.assignments).forEach((day) => {
+        Object.values(day).forEach((slots) => { delete slots[id]; });
+      });
       App.save();
       renderStations();
       renderRoster();
       if (typeof renderWatchbill === 'function') renderWatchbill();
+      if (typeof renderSwap === 'function') renderSwap();
     });
   });
 }

@@ -13,7 +13,7 @@ function renderSwap() {
   }
 
   const options = crew
-    .map((c) => `<option value="${c.id}">${escapeHtml(c.name)} — ${escapeHtml(c.status)}</option>`)
+    .map((c) => `<option value="${c.id}" ${c.id === window.__swapSel ? 'selected' : ''}>${escapeHtml(c.name)} — ${escapeHtml(c.status)}</option>`)
     .join('');
 
   selectWrap.innerHTML = `
@@ -34,6 +34,7 @@ function renderSwap() {
 
 function runSwap(status) {
   const id = document.getElementById('swapPersonPicker').value;
+  window.__swapSel = id;
   const person = getCrewById(id);
   if (!person) return;
 
@@ -47,11 +48,22 @@ function runSwap(status) {
     .map((g) => `<li><strong>${escapeHtml(g.periodLabel)}</strong> — ${escapeHtml(g.stationName)} (${g.role === 'ui' ? 'UI seat' : 'primary'}): <span class="tag tag--gap">no qualified sub found</span></li>`)
     .join('');
 
+  if (result.restored) {
+    resultWrap.innerHTML = `
+      <h3>${escapeHtml(person.name)} is back to <em>available</em></h3>
+      <p>Any watches they already had are kept. To put them on open watches, go to the Watchbill tab and press <strong>Fill Empty Watches</strong>.</p>`;
+    renderRoster();
+    renderWatchbill();
+    renderSwap();
+    return;
+  }
+
   resultWrap.innerHTML = `
     <h3>${escapeHtml(person.name)} marked <em>${escapeHtml(status)}</em></h3>
     ${result.changed.length ? `<p>Watches backfilled:</p><ul class="swap-list">${changedList}</ul>` : ''}
     ${result.gaps.length ? `<p>Needs manual attention — no qualified, available replacement was found:</p><ul class="swap-list swap-list--gap">${gapList}</ul>` : ''}
     ${!result.changed.length && !result.gaps.length ? `<p class="empty-sub">This person had no watches assigned in the current bill.</p>` : ''}
+    <p class="empty-sub">They won't be auto-scheduled until you mark them available again.</p>
   `;
 
   renderRoster();
@@ -62,13 +74,10 @@ function runSwap(status) {
 function renderGapSummary() {
   const wrap = document.getElementById('gapSummary');
   const gaps = [];
-  App.state.periods.forEach((period) => {
-    App.state.stations.forEach((station) => {
-      const slot = App.state.assignments[period.id] && App.state.assignments[period.id][station.id];
-      if (slot && !slot.primary) {
-        gaps.push(`${period.label} — ${station.name}`);
-      }
-    });
+  const multi = dayCount() > 1;
+  ensureAssignmentSlots();
+  forEachSlot((slot, d, period, station) => {
+    if (!slot.primary) gaps.push(`${multi ? 'Day ' + (d + 1) + ' · ' : ''}${period.label} — ${station.name}`);
   });
 
   wrap.innerHTML = gaps.length
